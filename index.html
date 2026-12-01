@@ -279,6 +279,36 @@
 
   .banner{background:var(--warn-bg);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 25%,transparent);
     border-radius:12px;padding:10px 15px;font-size:12.5px;font-weight:500;margin-bottom:18px;display:flex;gap:8px;align-items:center}
+
+  /* ---- App in App: projects ---- */
+  .view-hidden{display:none!important}
+  .proj-card{cursor:pointer}
+  .proj-card h3{font-size:15px}
+  .proj-bar{height:6px;border-radius:99px;background:var(--done-bg);overflow:hidden;margin:10px 0 6px}
+  .proj-bar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0e9e6e,#3bcf9c);transition:width .25s}
+  .proj-now{font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .proj-now b{color:var(--text);font-weight:600}
+  .proj-dots{display:flex;gap:4px;flex-wrap:wrap}
+  .proj-dots i{width:14px;height:5px;border-radius:3px;background:var(--border-strong)}
+  .proj-dots i.d{background:var(--ok)}
+  .proj-dots i.c{background:var(--brand);box-shadow:0 0 0 2px var(--brand-bg)}
+  .stg-list{list-style:none;display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+  .stg{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;font-size:13.5px;transition:.12s}
+  .stg:hover{background:var(--bg)}
+  .stg input[type=checkbox]{width:17px;height:17px;accent-color:var(--brand);cursor:pointer;flex-shrink:0}
+  .stg .nm{flex:1;min-width:0}
+  .stg.done .nm{color:var(--muted);text-decoration:line-through}
+  .stg.cur{background:var(--brand-bg)}
+  .stg.cur .nm{font-weight:600;color:var(--brand)}
+  .stg .dt2{font-size:11px;color:var(--hint);white-space:nowrap}
+  .stg .ico{border:none;background:none;color:var(--hint);cursor:pointer;padding:3px;border-radius:6px;display:flex;opacity:0;transition:.12s}
+  .stg:hover .ico{opacity:1}
+  .stg .ico:hover{color:var(--danger);background:var(--pri-urgent-bg)}
+  .stg .ico.mv:hover{color:var(--brand);background:var(--brand-bg)}
+  @media (hover:none){.stg .ico{opacity:1}}
+  .stg-add{display:flex;gap:8px}
+  .stg-add input{flex:1;font:inherit;font-size:13.5px;padding:9px 12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);color:var(--text)}
+  .stg-add input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(15,163,115,.14)}
 </style>
 </head>
 <body class="locked">
@@ -317,10 +347,10 @@
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
       <span class="sb-label">Export CSV</span>
     </button>
-    <button class="sb-item" data-nav="soon" title="App in App">
+    <button class="sb-item" data-nav="app" title="App in App">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>
       <span class="sb-label">App in App</span>
-      <span class="sb-soon">Soon</span>
+      
     </button>
     <button class="sb-item" data-nav="soon" title="Integrations">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v4a2 2 0 0 1-2 2H4M14 3v4a2 2 0 0 0 2 2h4M10 21v-4a2 2 0 0 0-2-2H4M14 21v-4a2 2 0 0 1 2-2h4"/></svg>
@@ -341,7 +371,7 @@
 </button>
 
 <!-- ===================== Main ===================== -->
-<div class="wrap">
+<div class="wrap" id="pipelineView">
   <header class="top">
     <div>
       <h1>Merchant Acquisitions</h1>
@@ -388,6 +418,21 @@
 
   <div class="live-dash" id="dash"></div>
   <div id="board"></div>
+</div>
+
+<!-- ===================== App in App: Projects ===================== -->
+<div class="wrap view-hidden" id="appView">
+  <header class="top">
+    <div>
+      <h1>App in App</h1>
+      <div class="sub" id="projSub">Track each project through its lifecycle.</div>
+    </div>
+    <button class="btn primary" id="addProjBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      Add Project
+    </button>
+  </header>
+  <div class="grid" id="projGrid"></div>
 </div>
 
 <!-- ===================== Detail / Form modal ===================== -->
@@ -819,13 +864,20 @@ $('#sbToggle').onclick = ()=>{
 };
 $('#sbFab').onclick = ()=>document.body.classList.add('sb-open');
 $('#sbScrim').onclick = ()=>document.body.classList.remove('sb-open');
+function showView(v){
+  $('#pipelineView').classList.toggle('view-hidden',v!=='pipeline');
+  $('#appView').classList.toggle('view-hidden',v!=='app');
+  document.querySelectorAll('.sb-item[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===v));
+  if(v==='app') renderProjects();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
 document.querySelectorAll('.sb-item[data-nav]').forEach(b=>b.onclick=()=>{
   const nav=b.dataset.nav;
   document.body.classList.remove('sb-open');
   if(nav==='add'){ openForm(); return; }
   if(nav==='export'){ exportCSV(); return; }
   if(nav==='soon'){ toast('Coming soon'); return; }
-  if(nav==='pipeline'){ document.querySelectorAll('.sb-item').forEach(x=>x.classList.remove('active')); b.classList.add('active'); window.scrollTo({top:0,behavior:'smooth'}); }
+  if(nav==='pipeline'||nav==='app'){ showView(nav); }
 });
 $('#addBtn').onclick = ()=>openForm();
 
@@ -880,6 +932,153 @@ function seedDemo(){
   ];
   LS.set(demo.map((d,i)=>({...d, id:'seed'+i, created_at:new Date(Date.now()-i*3600000).toISOString(), updated_at:new Date().toISOString()})));
 }
+
+/* ============================================================
+   App in App — projects with per-card lifecycle stages
+   ============================================================ */
+const DEFAULT_PROJECT_STAGES = [
+  'User journey and FAQ collected',
+  'Test user access collected',
+  'Microsite reviewed',
+  'Alignment meeting called',
+  'ECAD go ahead',
+  'Legal go ahead',
+  'ERM go ahead',
+  'R&CA go ahead',
+  'Integration template items submitted',
+  'Integration started',
+];
+const PLS = {
+  K:'horizon_projects',
+  get(){ try{ return JSON.parse(localStorage.getItem(this.K)) || [] }catch(e){ return [] } },
+  set(a){ localStorage.setItem(this.K, JSON.stringify(a)) }
+};
+let PROJECTS = PLS.get();
+const uid = ()=> (crypto.randomUUID?crypto.randomUUID():'id'+Date.now()+Math.random().toString(16).slice(2));
+const saveProjects = ()=> PLS.set(PROJECTS);
+const curIdx = p => p.stages.findIndex(s=>!s.done);   // first incomplete stage; -1 = all done
+const projDone = p => p.stages.filter(s=>s.done).length;
+
+function renderProjects(){
+  const g = $('#projGrid'); if(!g) return;
+  $('#projSub').textContent = PROJECTS.length
+    ? `${PROJECTS.length} project${PROJECTS.length!==1?'s':''} · ${PROJECTS.filter(p=>p.stages.length&&curIdx(p)===-1).length} fully complete`
+    : 'Track each project through its lifecycle.';
+  if(!PROJECTS.length){
+    g.style.display='block';
+    g.innerHTML = `<div class="empty"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>
+      <h3>No projects yet</h3><div>Add a project to track it through its lifecycle.</div>
+      <div style="margin-top:16px"><button class="btn primary" id="projEmptyAdd">Add Project</button></div></div>`;
+    $('#projEmptyAdd').onclick = ()=>openProjectForm(); return;
+  }
+  g.style.display='';
+  g.innerHTML = PROJECTS.map(p=>{
+    const n=p.stages.length, d=projDone(p), ci=curIdx(p);
+    const pct = n? Math.round(d/n*100) : 0;
+    const now = !n ? 'No stages' : ci===-1 ? 'All stages complete' : p.stages[ci].name;
+    const dots = p.stages.map((s,i)=>`<i class="${s.done?'d':i===ci?'c':''}" title="${esc(s.name)}"></i>`).join('');
+    return `<div class="card proj-card" data-pid="${esc(p.id)}" style="--cat:${ci===-1&&n?'#12915f':'#0fa373'};--catbg:#e4f7ef">
+      <div class="chead"><div class="badges"><span class="cchip">${d}/${n} stages</span></div></div>
+      <h3>${esc(p.name)}</h3>
+      ${p.owner?`<div class="cmeta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span class="cm-lbl">Owner</span> ${esc(p.owner)}</div>`:''}
+      <div class="proj-bar"><i style="width:${pct}%"></i></div>
+      <div class="proj-now"><span>${ci===-1&&n?'✓':'Next:'} <b>${esc(now)}</b></span><span>${pct}%</span></div>
+      <div class="proj-dots">${dots}</div>
+    </div>`;
+  }).join('');
+  g.querySelectorAll('.proj-card').forEach(c=>c.onclick=()=>openProject(c.dataset.pid));
+}
+
+function openProjectForm(){
+  $('#modal').innerHTML = `
+    <button class="x" id="mClose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <h2>Add Project</h2>
+    <div class="msub">It starts with the default lifecycle stages. You can add or remove stages afterwards.</div>
+    <form id="pForm">
+      <div class="form-grid">
+        <div class="fld full"><label>Project name <span class="req">*</span></label><input name="name" required placeholder="e.g. Merchant checkout app"></div>
+        <div class="fld full"><label>Owner</label><input name="owner" placeholder="Who is driving this?"></div>
+        <div class="fld full"><label>Notes</label><textarea name="notes" placeholder="Anything worth remembering…"></textarea></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="pCancel">Cancel</button>
+        <button type="submit" class="btn primary">Add Project</button>
+      </div>
+    </form>`;
+  openOverlay();
+  $('#mClose').onclick = $('#pCancel').onclick = closeOverlay;
+  $('#pForm').onsubmit = ev=>{
+    ev.preventDefault();
+    const f = new FormData(ev.target);
+    const name = (f.get('name')||'').trim(); if(!name){ toast('Project name is required',true); return; }
+    const now = new Date().toISOString();
+    PROJECTS.unshift({ id:uid(), name, owner:(f.get('owner')||'').trim(), notes:(f.get('notes')||'').trim(),
+      stages: DEFAULT_PROJECT_STAGES.map(n=>({id:uid(), name:n, done:false, done_at:null})),
+      created_at:now, updated_at:now });
+    saveProjects(); renderProjects(); closeOverlay(); toast('Project added');
+  };
+  setTimeout(()=>{ const f=$('#pForm [name=name]'); if(f) f.focus(); },50);
+}
+
+function openProject(id){
+  const p = PROJECTS.find(x=>x.id===id); if(!p) return;
+  const ci = curIdx(p), n=p.stages.length, d=projDone(p), pct=n?Math.round(d/n*100):0;
+  const up = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
+  const dn = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  const rm = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  const rows = p.stages.map((s,i)=>`
+    <li class="stg ${s.done?'done':i===ci?'cur':''}" data-sid="${esc(s.id)}">
+      <input type="checkbox" ${s.done?'checked':''} aria-label="Mark ${esc(s.name)} done">
+      <span class="nm">${esc(s.name)}</span>
+      ${s.done&&s.done_at?`<span class="dt2">${esc(fmtDate(s.done_at.slice(0,10)))}</span>`:''}
+      <button class="ico mv" data-mv="-1" title="Move up" ${i===0?'disabled style="visibility:hidden"':''}>${up}</button>
+      <button class="ico mv" data-mv="1" title="Move down" ${i===n-1?'disabled style="visibility:hidden"':''}>${dn}</button>
+      <button class="ico" data-rm title="Remove stage">${rm}</button>
+    </li>`).join('');
+  $('#modal').innerHTML = `
+    <button class="x" id="mClose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <div class="mtags"><span class="cat-tag" style="--cat:#0fa373;--catbg:#e4f7ef">${d}/${n} · ${pct}%</span></div>
+    <h2>${esc(p.name)}</h2>
+    <div class="msub">${p.owner?`<span>Owner: ${esc(p.owner)}</span>`:''}</div>
+    <div class="sec"><div class="sec-t">Lifecycle</div>
+      <ul class="stg-list">${rows||'<li class="stg"><span class="nm" style="color:var(--hint)">No stages yet — add one below.</span></li>'}</ul>
+      <form class="stg-add" id="stgAdd"><input id="stgNew" placeholder="Add a stage…" maxlength="120" autocomplete="off"><button class="btn" type="submit">Add stage</button></form>
+    </div>
+    ${p.notes?`<div class="sec"><div class="sec-t">Notes</div><div class="notes-box">${esc(p.notes)}</div></div>`:''}
+    <div class="modal-actions">
+      <button class="btn danger grow" id="pDelete">Delete</button>
+      <button class="btn primary" id="pDone">Done</button>
+    </div>`;
+  openOverlay();
+  const touch = ()=>{ p.updated_at=new Date().toISOString(); saveProjects(); renderProjects(); openProject(id); };
+  $('#mClose').onclick = $('#pDone').onclick = closeOverlay;
+  $('#modal').querySelectorAll('.stg[data-sid]').forEach(li=>{
+    const sid=li.dataset.sid, st=()=>p.stages.find(x=>x.id===sid);
+    li.querySelector('input').onchange = e=>{ const s=st(); s.done=e.target.checked; s.done_at=s.done?new Date().toISOString():null; touch(); };
+    li.querySelector('[data-rm]').onclick = ()=>{ p.stages=p.stages.filter(x=>x.id!==sid); touch(); };
+    li.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{
+      const i=p.stages.findIndex(x=>x.id===sid), j=i+Number(b.dataset.mv);
+      if(j<0||j>=p.stages.length) return;
+      [p.stages[i],p.stages[j]]=[p.stages[j],p.stages[i]]; touch();
+    });
+  });
+  $('#stgAdd').onsubmit = ev=>{
+    ev.preventDefault();
+    const name=$('#stgNew').value.trim(); if(!name) return;
+    p.stages.push({id:uid(), name, done:false, done_at:null}); touch();
+    setTimeout(()=>{ const i=$('#stgNew'); if(i) i.focus(); },30);
+  };
+  $('#pDelete').onclick = ()=>{
+    $('#modal').innerHTML = `
+      <button class="x" id="mClose"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      <h2>Delete project?</h2>
+      <div class="msub">This permanently removes <b style="color:var(--text)">${esc(p.name)}</b> and its lifecycle. This can't be undone.</div>
+      <div class="modal-actions"><button class="btn" id="cCancel">Cancel</button><button class="btn danger" id="cConfirm">Delete permanently</button></div>`;
+    $('#mClose').onclick = $('#cCancel').onclick = ()=>openProject(id);
+    $('#cConfirm').onclick = ()=>{ PROJECTS=PROJECTS.filter(x=>x.id!==id); saveProjects(); renderProjects(); closeOverlay(); toast('Project deleted'); };
+  };
+}
+$('#addProjBtn').onclick = ()=>openProjectForm();
 
 /* ---------- start ---------- */
 (function init(){
