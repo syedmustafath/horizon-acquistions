@@ -280,6 +280,29 @@
   .banner{background:var(--warn-bg);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 25%,transparent);
     border-radius:12px;padding:10px 15px;font-size:12.5px;font-weight:500;margin-bottom:18px;display:flex;gap:8px;align-items:center}
 
+  /* ---- Trends dashboard ---- */
+  .modal.wide{max-width:880px}
+  .dash-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding-right:34px}
+  .dash-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+  @media (max-width:560px){.dash-kpis{grid-template-columns:1fr}}
+  .kpi{border:1px solid var(--border);border-radius:14px;padding:12px 14px;background:var(--surface)}
+  .kpi .kl{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);font-weight:600}
+  .kpi .kl i{width:9px;height:9px;border-radius:3px;display:inline-block}
+  .kpi .kn{font-size:28px;font-weight:680;letter-spacing:-.02em;line-height:1.1;margin:6px 0 2px}
+  .kpi .kd{font-size:11.5px;color:var(--muted)}
+  .kpi .up{color:var(--ok);font-weight:600} .kpi .dn{color:var(--danger);font-weight:600}
+  .dash-chart{border:1px solid var(--border);border-radius:14px;padding:14px 12px 8px;margin-bottom:14px;background:var(--surface)}
+  .dash-chart svg{width:100%;height:auto;display:block}
+  .dash-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:2px 4px 10px}
+  .dash-legend span{display:inline-flex;align-items:center;gap:6px}
+  .dash-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .dash-table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .dash-table th,.dash-table td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--border)}
+  .dash-table th:first-child,.dash-table td:first-child{text-align:left}
+  .dash-table th{color:var(--muted);font-weight:600;font-size:11.5px}
+  details.dash-det summary{cursor:pointer;font-size:12.5px;color:var(--muted);padding:6px 2px}
+  .dash-note{font-size:11.5px;color:var(--hint);margin-top:10px;line-height:1.45}
+  .ld-total .ld-hint{font-size:9.5px;color:var(--brand);font-weight:700;letter-spacing:.03em;text-transform:uppercase;margin-top:3px}
   /* ---- Kanban view ---- */
   .view-toggle{display:inline-flex;border:1px solid var(--border-strong);border-radius:999px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow-sm)}
   .view-toggle button{font:inherit;font-size:12.5px;border:none;background:none;color:var(--muted);padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
@@ -457,6 +480,10 @@
       <button type="button" data-view="kanban">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="10" y="3" width="5" height="12" rx="1.5"/><rect x="17" y="3" width="4" height="8" rx="1.5"/></svg>Kanban</button>
     </div>
+    <button class="btn" id="dashBtn" type="button" title="Weekly / monthly trends">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+      Trends
+    </button>
     <button class="btn incomplete-toggle" id="fIncomplete" type="button" title="Show only cards missing mandatory qualification fields">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 1 21h22L12 2zm0 6.5a1.15 1.15 0 0 1 1.15 1.25l-.35 5.1a.8.8 0 0 1-1.6 0l-.35-5.1A1.15 1.15 0 0 1 12 8.5zM12 18.6a1.35 1.35 0 1 1 0-2.7 1.35 1.35 0 0 1 0 2.7z"/></svg>
       Incomplete only
@@ -629,7 +656,7 @@ function renderDash(list){
   const counts = {}; STAGE_KEYS.forEach(k=>counts[k]=0);
   MERCHANTS.forEach(m=>{ const st=STAGE_KEYS.includes(m.stage)?m.stage:STAGE_KEYS[0]; counts[st]++; });
   let html = `<div class="ld-card ld-total ${FILTERS.stage===''?'on':''}" data-stage="">
-      <div class="ld-num">${MERCHANTS.length}</div><div class="ld-lbl">All Merchants</div></div>`;
+      <div class="ld-num">${MERCHANTS.length}</div><div class="ld-lbl">All Merchants</div><div class="ld-hint">View trends ›</div></div>`;
   STAGES.forEach(s=>{
     html += `<div class="ld-card ${FILTERS.stage===s.k?'on':''}" data-stage="${esc(s.k)}"
         style="--ld-c:${s.c};--ld-bg:${s.bg}">
@@ -637,6 +664,7 @@ function renderDash(list){
   });
   $('#dash').innerHTML = html;
   $('#dash').querySelectorAll('.ld-card').forEach(c=>c.onclick=()=>{
+    if(c.dataset.stage===''){ openDashboard(); return; }
     FILTERS.stage = (FILTERS.stage===c.dataset.stage)?'':c.dataset.stage; render();
   });
 }
@@ -711,6 +739,88 @@ function renderBoard(list){
   board.querySelectorAll('[data-fav]').forEach(b=>b.onclick=async e=>{
     e.stopPropagation(); await toggleFav(b.dataset.fav);
   });
+}
+
+/* ---------- trends dashboard ---------- */
+let DASH_MODE = 'week';
+const DASH_SERIES = [
+  { k:'leads', label:'New leads',  c:'#2f7fd6' },
+  { k:'reg',   label:'Registered', c:'#e0942a' },
+  { k:'live',  label:'Went live',  c:'#12915f' },
+];
+function dashBuckets(mode,n){
+  const out=[], now=new Date(); now.setHours(12,0,0,0);
+  for(let i=n-1;i>=0;i--){
+    let d;
+    if(mode==='week'){ d=new Date(now); const dow=(d.getDay()+6)%7; d.setDate(d.getDate()-dow-7*i); }   // Monday-start weeks
+    else { d=new Date(now.getFullYear(), now.getMonth()-i, 1, 12); }
+    const iso = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    out.push({ key: mode==='week' ? iso : iso.slice(0,7), date:d,
+      label: mode==='week' ? d.toLocaleDateString('en-US',{month:'short',day:'numeric'}) : d.toLocaleDateString('en-US',{month:'short',year:'2-digit'}),
+      long:  mode==='week' ? 'Week of '+d.toLocaleDateString('en-US',{month:'short',day:'numeric'}) : d.toLocaleDateString('en-US',{month:'long',year:'numeric'}),
+      leads:0, reg:0, live:0 });
+  }
+  return out;
+}
+function dashKey(dateStr,mode){
+  if(!dateStr) return null;
+  if(mode==='month') return dateStr.slice(0,7);
+  const d=new Date(dateStr+'T12:00:00'); if(isNaN(d)) return null;
+  d.setDate(d.getDate()-((d.getDay()+6)%7));
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function dashData(mode){
+  const b = dashBuckets(mode, mode==='week'?12:12), idx = Object.fromEntries(b.map((x,i)=>[x.key,i]));
+  let liveUndated = 0;
+  MERCHANTS.forEach(m=>{
+    const add=(date,k)=>{ const key=dashKey(date,mode); if(key!=null && idx[key]!=null) b[idx[key]][k]++; };
+    add(dayOf(m.date_sourced)||dayOf(m.created_at),'leads');
+    add(dayOf(m.registration_date),'reg');
+    if(m.stage==='Live'){ if(m.stage_since) add(dayOf(m.stage_since),'live'); else liveUndated++; }
+  });
+  return { b, liveUndated };
+}
+function dashChart(b){
+  const W=760,H=230,L=34,R=8,T=10,B=28, pw=W-L-R, ph=H-T-B;
+  const max=Math.max(4,...b.flatMap(x=>DASH_SERIES.map(s=>x[s.k])));
+  const step = max<=6?1 : max<=12?2 : max<=30?5 : Math.ceil(max/5/10)*10;
+  const top = Math.ceil(max/step)*step, gw=pw/b.length, bw=Math.min(14,(gw-8)/3);
+  let g='';
+  for(let v=0;v<=top;v+=step){ const y=T+ph-(v/top)*ph;
+    g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="rgba(20,20,40,.08)"/><text x="${L-6}" y="${y+3.5}" text-anchor="end" font-size="10" fill="#71717f">${v}</text>`; }
+  b.forEach((x,i)=>{
+    const cx=L+gw*i+gw/2;
+    DASH_SERIES.forEach((s,j)=>{ const v=x[s.k], h=(v/top)*ph, bx=cx+(j-1)*(bw+2)-bw/2;
+      g+=`<rect x="${bx}" y="${T+ph-h}" width="${bw}" height="${Math.max(h,v?1.5:0)}" rx="2.5" fill="${s.c}"><title>${esc(x.long)} — ${s.label}: ${v}</title></rect>`; });
+    if(b.length<=12 || i%2===0) g+=`<text x="${cx}" y="${H-9}" text-anchor="middle" font-size="10" fill="#71717f">${esc(x.label)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart of new leads, registered and go-live merchants per period">${g}</svg>`;
+}
+function openDashboard(){
+  const {b,liveUndated} = dashData(DASH_MODE), cur=b[b.length-1], prev=b[b.length-2];
+  const per = DASH_MODE==='week' ? 'this week' : 'this month', vs = DASH_MODE==='week' ? 'last week' : 'last month';
+  const kpi = s=>{ const d=cur[s.k]-prev[s.k];
+    return `<div class="kpi"><div class="kl"><i style="background:${s.c}"></i>${s.label}</div><div class="kn">${cur[s.k]}</div>
+      <div class="kd">${per} · <span class="${d>0?'up':d<0?'dn':''}">${d>0?'▲ +'+d:d<0?'▼ '+d:'no change'}</span> vs ${vs} (${prev[s.k]})</div></div>`; };
+  const tot = k=>b.reduce((a,x)=>a+x[k],0);
+  $('#modal').innerHTML = `
+    <button class="x" id="mClose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <div class="dash-top"><div><h2 style="margin:0">Acquisition trends</h2>
+        <div class="msub" style="margin:2px 0 0">${MERCHANTS.length} merchants · last 12 ${DASH_MODE==='week'?'weeks':'months'}</div></div>
+      <div class="view-toggle" id="dashMode"><button type="button" data-m="week" class="${DASH_MODE==='week'?'on':''}">Weekly</button><button type="button" data-m="month" class="${DASH_MODE==='month'?'on':''}">Monthly</button></div></div>
+    <div class="dash-kpis">${DASH_SERIES.map(kpi).join('')}</div>
+    <div class="dash-chart">
+      <div class="dash-legend">${DASH_SERIES.map(s=>`<span><i style="background:${s.c}"></i>${s.label} <b style="color:var(--text)">${tot(s.k)}</b></span>`).join('')}</div>
+      ${dashChart(b)}
+    </div>
+    <details class="dash-det"><summary>Show data table</summary>
+      <table class="dash-table"><thead><tr><th>${DASH_MODE==='week'?'Week of':'Month'}</th>${DASH_SERIES.map(s=>`<th>${s.label}</th>`).join('')}</tr></thead>
+        <tbody>${b.slice().reverse().map(x=>`<tr><td>${esc(x.label)}</td>${DASH_SERIES.map(s=>`<td>${x[s.k]}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    </details>
+    <div class="dash-note">New leads use <b>date sourced</b> (or the date the card was created). Registered uses <b>registration date</b>. Went live uses the <b>“in current stage since”</b> date of merchants in the Live stage${liveUndated?` — ${liveUndated} live merchant${liveUndated!==1?'s have':' has'} no such date and ${liveUndated!==1?'are':'is'} not counted`:''}. Weeks start on Monday.</div>`;
+  openOverlay(); $('#modal').classList.add('wide');
+  $('#mClose').onclick = closeOverlay;
+  $('#dashMode').querySelectorAll('button').forEach(x=>x.onclick=()=>{ DASH_MODE=x.dataset.m; openDashboard(); });
 }
 
 // Compact card for the kanban board: priority + name on top, KAM and time-in-stage underneath. Full detail is in the tooltip / edit form.
@@ -973,7 +1083,7 @@ function openForm(m){
 }
 
 /* ---------- overlay ---------- */
-function openOverlay(){ $('#overlay').classList.add('open'); document.body.style.overflow='hidden'; }
+function openOverlay(){ $('#modal').classList.remove('wide'); $('#overlay').classList.add('open'); document.body.style.overflow='hidden'; }
 function closeOverlay(){ $('#overlay').classList.remove('open'); document.body.style.overflow=''; }
 $('#overlay').addEventListener('click',e=>{ if(e.target.id==='overlay') closeOverlay(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && $('#overlay').classList.contains('open')) closeOverlay(); });
@@ -1034,6 +1144,7 @@ document.querySelectorAll('.sb-item[data-nav]').forEach(b=>b.onclick=()=>{
   if(nav==='pipeline'||nav==='app'){ showView(nav); }
 });
 $('#addBtn').onclick = ()=>openForm();
+$('#dashBtn').onclick = ()=>openDashboard();
 document.querySelectorAll('#viewToggle button').forEach(b=>b.onclick=()=>{
   VIEW=b.dataset.view; try{ localStorage.setItem('horizon_view',VIEW); }catch(e){} render();
 });
