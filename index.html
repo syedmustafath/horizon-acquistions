@@ -1001,6 +1001,7 @@ function projCardHTML(p){
         <svg viewBox="0 0 24 24" fill="${p.favorite?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
       </button></div>
     <h3>${esc(p.name)}</h3>
+    <div class="cmeta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3"/><path d="M21 10h-5a2 2 0 0 0 0 4h5z"/></svg><span class="cm-lbl">Wallet</span> ${p.wallet_no?esc(p.wallet_no):'<span style="color:var(--hint)">not set</span>'}</div>
     ${p.owner?`<div class="cmeta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span class="cm-lbl">Owner</span> ${esc(p.owner)}</div>`:''}
     <div class="proj-bar"><i style="width:${pct}%"></i></div>
     <div class="proj-now"><span>${ci===-1&&n?'✓':'Next:'} <b>${esc(now)}</b></span><span>${pct}%</span></div>
@@ -1048,7 +1049,8 @@ function openProjectForm(){
     <form id="pForm">
       <div class="form-grid">
         <div class="fld full"><label>Project name <span class="req">*</span></label><input name="name" required placeholder="e.g. Merchant checkout app"></div>
-        <div class="fld full"><label>Owner</label><input name="owner" placeholder="Who is driving this?"></div>
+        <div class="fld"><label>Owner</label><input name="owner" placeholder="Who is driving this?"></div>
+        <div class="fld"><label>Wallet no</label><input name="wallet_no" inputmode="numeric" placeholder="e.g. 1805988058"></div>
         <div class="fld full"><label>Notes</label><textarea name="notes" placeholder="Anything worth remembering…"></textarea></div>
       </div>
       <div class="modal-actions">
@@ -1063,7 +1065,7 @@ function openProjectForm(){
     const f = new FormData(ev.target);
     const name = (f.get('name')||'').trim(); if(!name){ toast('Project name is required',true); return; }
     const now = new Date().toISOString();
-    PROJECTS.unshift({ id:uid(), name, owner:(f.get('owner')||'').trim(), notes:(f.get('notes')||'').trim(),
+    PROJECTS.unshift({ id:uid(), name, owner:(f.get('owner')||'').trim(), wallet_no:(f.get('wallet_no')||'').trim(), notes:(f.get('notes')||'').trim(),
       stages: DEFAULT_PROJECT_STAGES.map(n=>({id:uid(), name:n, done:false, done_at:null})),
       created_at:now, updated_at:now });
     saveProjects(); renderProjects(); closeOverlay(); toast('Project added');
@@ -1099,6 +1101,9 @@ function openProject(id){
     <div class="mtags"><span class="cat-tag" style="--cat:#0fa373;--catbg:#e4f7ef">${d}/${n} · ${pct}%</span>${p.favorite?'<span class="cat-tag" style="--cat:#b8860b;--catbg:#fdf3d6">★ Starred</span>':''}</div>
     <h2>${esc(p.name)}</h2>
     <div class="msub">${p.owner?`<span>Owner: ${esc(p.owner)}</span>`:''}</div>
+    <div class="sec"><div class="sec-t">Wallet number</div>
+      <input id="pWallet" class="stg-add-input" inputmode="numeric" maxlength="40" placeholder="Add wallet number to track performance" value="${esc(p.wallet_no||'')}"
+        style="width:100%;font:inherit;font-size:13.5px;padding:9px 12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);color:var(--text)"></div>
     <div class="sec"><div class="sec-t">Lifecycle</div>
       <ul class="stg-list">${rows||'<li class="stg"><span class="nm" style="color:var(--hint)">No stages yet — add one below.</span></li>'}</ul>
       <form class="stg-add" id="stgAdd"><input id="stgNew" placeholder="Add a stage…" maxlength="120" autocomplete="off"><button class="btn" type="submit">Add stage</button></form>
@@ -1125,6 +1130,7 @@ function openProject(id){
       [p.stages[i],p.stages[j]]=[p.stages[j],p.stages[i]]; touch();
     });
   });
+  $('#pWallet').onchange = e=>{ p.wallet_no=e.target.value.trim(); p.updated_at=new Date().toISOString(); saveProjects(); renderProjects(); toast('Wallet number saved'); };
   $('#stgAdd').onsubmit = ev=>{
     ev.preventDefault();
     const name=$('#stgNew').value.trim(); if(!name) return;
