@@ -280,6 +280,19 @@
   .banner{background:var(--warn-bg);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 25%,transparent);
     border-radius:12px;padding:10px 15px;font-size:12.5px;font-weight:500;margin-bottom:18px;display:flex;gap:8px;align-items:center}
 
+  /* ---- Kanban view ---- */
+  .view-toggle{display:inline-flex;border:1px solid var(--border-strong);border-radius:999px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow-sm)}
+  .view-toggle button{font:inherit;font-size:12.5px;border:none;background:none;color:var(--muted);padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .view-toggle button.on{background:var(--brand-bg);color:var(--brand);font-weight:600}
+  .kanban{display:flex;gap:14px;overflow-x:auto;align-items:flex-start;padding:2px 2px 16px}
+  .kcol{flex:0 0 272px;background:rgba(20,20,40,.03);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px;transition:.14s}
+  .kcol.over{background:var(--brand-bg);border-color:var(--brand);box-shadow:0 0 0 3px rgba(15,163,115,.12)}
+  .kcol-h{display:flex;align-items:center;gap:8px;padding:2px 4px 10px}
+  .kcol-h h2{font-size:13px;font-weight:640;letter-spacing:-.01em}
+  .kcards{display:flex;flex-direction:column;gap:10px;min-height:90px}
+  .kcards .card{cursor:grab}
+  .kcards .card.dragging{opacity:.4;cursor:grabbing}
+  .kempty{font-size:12px;color:var(--hint);text-align:center;padding:26px 8px;border:1px dashed var(--border-strong);border-radius:10px}
   /* ---- App in App: projects ---- */
   .view-hidden{display:none!important}
   .proj-card{cursor:pointer}
@@ -424,6 +437,12 @@
       <option value="name">Name A–Z</option>
       <option value="golive">Go-live soonest</option>
     </select>
+    <div class="view-toggle" id="viewToggle" role="group" aria-label="View">
+      <button type="button" data-view="list" class="on">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>List</button>
+      <button type="button" data-view="kanban">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="10" y="3" width="5" height="12" rx="1.5"/><rect x="17" y="3" width="4" height="8" rx="1.5"/></svg>Kanban</button>
+    </div>
     <button class="btn incomplete-toggle" id="fIncomplete" type="button" title="Show only cards missing mandatory qualification fields">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 1 21h22L12 2zm0 6.5a1.15 1.15 0 0 1 1.15 1.25l-.35 5.1a.8.8 0 0 1-1.6 0l-.35-5.1A1.15 1.15 0 0 1 12 8.5zM12 18.6a1.35 1.35 0 1 1 0-2.7 1.35 1.35 0 0 1 0 2.7z"/></svg>
       Incomplete only
@@ -511,6 +530,7 @@ function missingQualFields(obj){
 }
 
 let sb = null, USE_LOCAL = true, MERCHANTS = [];
+let VIEW = 'list'; try{ VIEW = localStorage.getItem('horizon_view')==='kanban' ? 'kanban' : 'list'; }catch(e){}
 let FILTERS = { q:'', priority:'', owner:'', kam:'', stage:'', sort:'recent', incomplete:false };
 
 /* ---------- data layer (Supabase or localStorage) ---------- */
@@ -565,7 +585,7 @@ function filtered(){
   if(FILTERS.priority) list = list.filter(m=>normalizePriority(m.priority)===FILTERS.priority);
   if(FILTERS.owner) list = list.filter(m=>(m.owner||'')===FILTERS.owner);
   if(FILTERS.kam) list = list.filter(m=>(m.kam||'')===FILTERS.kam);
-  if(FILTERS.stage) list = list.filter(m=>(m.stage||STAGE_KEYS[0])===FILTERS.stage);
+  if(FILTERS.stage && VIEW!=='kanban') list = list.filter(m=>(m.stage||STAGE_KEYS[0])===FILTERS.stage);
   if(FILTERS.incomplete) list = list.filter(m=>missingQualFields(m).length>0);
   const s = FILTERS.sort;
   list.sort((a,b)=>{
@@ -580,8 +600,11 @@ function filtered(){
 /* ---------- render ---------- */
 function render(){
   const list = filtered();
+  const kb = VIEW==='kanban';
+  $('#dash').style.display = kb ? 'none' : '';
+  document.querySelectorAll('#viewToggle button').forEach(b=>b.classList.toggle('on',b.dataset.view===VIEW));
   renderDash(list);
-  renderBoard(list);
+  kb ? renderKanban(list) : renderBoard(list);
   populateOwners();
   $('#headSub').textContent = MERCHANTS.length
     ? `${MERCHANTS.length} merchant${MERCHANTS.length!==1?'s':''} in pipeline · ${MERCHANTS.filter(m=>m.stage==='Live').length} live`
@@ -674,6 +697,44 @@ function renderBoard(list){
   board.querySelectorAll('[data-fav]').forEach(b=>b.onclick=async e=>{
     e.stopPropagation(); await toggleFav(b.dataset.fav);
   });
+}
+
+function renderKanban(list){
+  const board = $('#board');
+  if(!MERCHANTS.length){ board.innerHTML = emptyState('No leads yet','Add your first lead to start tracking the pipeline.',true); wireEmpty(); return; }
+  board.innerHTML = `<div class="kanban">` + STAGES.map(s=>{
+    const items = list.filter(m=>(STAGE_KEYS.includes(m.stage)?m.stage:STAGE_KEYS[0])===s.k);
+    return `<div class="kcol" data-stage="${esc(s.k)}">
+      <div class="kcol-h"><span class="cat-dot" style="--cd:${s.c}"></span><h2>${esc(s.k)}</h2><span class="cat-count">${items.length}</span></div>
+      <div class="kcards">${items.map(m=>cardHTML(m).replace('<div class="card"','<div class="card" draggable="true"')).join('') || '<div class="kempty">Drop here</div>'}</div>
+    </div>`;
+  }).join('') + `</div>`;
+  let dragId = null;
+  board.querySelectorAll('.card').forEach(c=>{
+    c.onclick = e=>{ if(e.target.closest('[data-fav]')) return; const m=MERCHANTS.find(x=>x.id===c.dataset.id); if(m) openForm(m); };
+    c.ondragstart = e=>{ dragId=c.dataset.id; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',dragId); setTimeout(()=>c.classList.add('dragging'),0); };
+    c.ondragend = ()=>{ c.classList.remove('dragging'); board.querySelectorAll('.kcol.over').forEach(x=>x.classList.remove('over')); };
+  });
+  board.querySelectorAll('[data-fav]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); await toggleFav(b.dataset.fav); });
+  board.querySelectorAll('.kcol').forEach(col=>{
+    col.ondragover = e=>{ e.preventDefault(); e.dataTransfer.dropEffect='move'; col.classList.add('over'); };
+    col.ondragleave = e=>{ if(!col.contains(e.relatedTarget)) col.classList.remove('over'); };
+    col.ondrop = e=>{ e.preventDefault(); col.classList.remove('over'); const id=dragId||e.dataTransfer.getData('text/plain'); dragId=null; if(id) moveToStage(id,col.dataset.stage); };
+  });
+}
+
+// Drag-to-move: restarts the stage clock. Never blocked by missing fields — the card is just flagged incomplete.
+async function moveToStage(id,stage){
+  const m = MERCHANTS.find(x=>x.id===id); if(!m) return;
+  const cur = STAGE_KEYS.includes(m.stage)?m.stage:STAGE_KEYS[0];
+  if(cur===stage) return;
+  const prev = { stage:m.stage, stage_since:m.stage_since };
+  m.stage = stage; m.stage_since = todayISO(); render();
+  try{
+    const u = await DB.update(id,{ stage, stage_since:m.stage_since }); Object.assign(m,u); render();
+    const miss = missingQualFields(m);
+    toast(miss.length ? `Moved to “${SHORT[stage]||stage}” — still incomplete: ${miss.join(', ')}` : `Moved to “${SHORT[stage]||stage}”`);
+  }catch(e){ m.stage=prev.stage; m.stage_since=prev.stage_since; render(); toast('Move failed: '+e.message,true); }
 }
 
 function emptyState(h,p,showAdd){
@@ -941,6 +1002,9 @@ document.querySelectorAll('.sb-item[data-nav]').forEach(b=>b.onclick=()=>{
   if(nav==='pipeline'||nav==='app'){ showView(nav); }
 });
 $('#addBtn').onclick = ()=>openForm();
+document.querySelectorAll('#viewToggle button').forEach(b=>b.onclick=()=>{
+  VIEW=b.dataset.view; try{ localStorage.setItem('horizon_view',VIEW); }catch(e){} render();
+});
 
 /* ---------- filters wiring ---------- */
 let searchTimer;
