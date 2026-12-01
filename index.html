@@ -835,7 +835,9 @@ function openForm(m){
     if(!isEdit && !obj.brand_name){ toast('Brand name is required',true); return; }
     if(!obj.brand_name && !(obj.merchant_name||'').toString().trim()){ toast('Brand name or merchant name is required',true); return; }
     const finalStage = obj.stage || STAGE_KEYS[0];
-    if(finalStage !== 'Lead'){
+    // Editing never blocks on qualification fields: partial data is saved and the card is flagged "incomplete".
+    // New leads still need the full set before they can start past the Lead stage.
+    if(!isEdit && finalStage !== 'Lead'){
       const missing = missingQualFields(obj);
       if(missing.length){ toast(`Complete these to qualify: ${missing.join(', ')}`,true); return; }
     }
@@ -845,7 +847,8 @@ function openForm(m){
     obj.favorite = isEdit ? !!m.favorite : false;
     const btn = ev.target.querySelector('button[type=submit]'); btn.disabled=true; btn.textContent='Saving…';
     try{
-      if(isEdit){ const u=await DB.update(m.id,obj); const i=MERCHANTS.findIndex(x=>x.id===m.id); if(i>-1) MERCHANTS[i]={...MERCHANTS[i],...u}; toast('Changes saved'); }
+      if(isEdit){ const u=await DB.update(m.id,obj); const i=MERCHANTS.findIndex(x=>x.id===m.id); if(i>-1) MERCHANTS[i]={...MERCHANTS[i],...u};
+        const miss=missingQualFields({...m,...obj}); toast(miss.length?`Saved — still incomplete: ${miss.join(', ')}`:'Changes saved'); }
       else{ const c=await DB.create(obj); MERCHANTS.unshift(c); toast('Lead added'); }
       render(); closeOverlay();
     }catch(e){ btn.disabled=false; btn.textContent=isEdit?'Save changes':'Add Lead'; toast('Save failed: '+e.message,true); }
