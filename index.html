@@ -283,6 +283,7 @@
   /* ---- App in App: projects ---- */
   .view-hidden{display:none!important}
   .proj-card{cursor:pointer}
+  #projFavOnly.on{background:#fdf3d6;color:#b8860b;border-color:#e8d08a}
   .proj-card h3{font-size:15px}
   .proj-bar{height:6px;border-radius:99px;background:var(--done-bg);overflow:hidden;margin:10px 0 6px}
   .proj-bar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0e9e6e,#3bcf9c);transition:width .25s}
@@ -438,12 +439,18 @@
       <h1>App in App</h1>
       <div class="sub" id="projSub">Track each project through its lifecycle.</div>
     </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <button class="btn" id="projFavOnly" type="button" title="Show only starred projects">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      Starred only
+    </button>
     <button class="btn primary" id="addProjBtn">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       Add Project
     </button>
+    </div>
   </header>
-  <div class="grid" id="projGrid"></div>
+  <div id="projGrid"></div>
 </div>
 
 <!-- ===================== Detail / Form modal ===================== -->
@@ -965,6 +972,7 @@ const PLS = {
   set(a){ localStorage.setItem(this.K, JSON.stringify(a)) }
 };
 let PROJECTS = PLS.get();
+let PROJ_FAV_ONLY = false;
 const uid = ()=> (crypto.randomUUID?crypto.randomUUID():'id'+Date.now()+Math.random().toString(16).slice(2));
 const saveProjects = ()=> PLS.set(PROJECTS);
 const dayOf = v => v ? String(v).slice(0,10) : '';
@@ -981,36 +989,55 @@ const stageSince = (p,i) => i>0 ? dayOf(p.stages[i-1].done_at) || dayOf(p.create
 const curIdx = p => p.stages.findIndex(s=>!s.done);   // first incomplete stage; -1 = all done
 const projDone = p => p.stages.filter(s=>s.done).length;
 
+function projCardHTML(p){
+  const n=p.stages.length, d=projDone(p), ci=curIdx(p);
+  const pct = n? Math.round(d/n*100) : 0;
+  const now = !n ? 'No stages' : ci===-1 ? 'All stages complete' : p.stages[ci].name;
+  const dots = p.stages.map((s,i)=>`<i class="${s.done?'d':i===ci?'c':''}" title="${esc(s.name)}"></i>`).join('');
+  const a=daysAgo(projLastUpdate(p)), w=ci>-1?daysAgo(stageSince(p,ci)):null;
+  return `<div class="card proj-card" data-pid="${esc(p.id)}" style="--cat:${ci===-1&&n?'#12915f':'#0fa373'};--catbg:#e4f7ef">
+    <div class="chead"><div class="badges"><span class="cchip">${d}/${n} stages</span></div>
+      <button class="star ${p.favorite?'on':''}" data-pfav="${esc(p.id)}" title="${p.favorite?'Unstar':'Star'} project">
+        <svg viewBox="0 0 24 24" fill="${p.favorite?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      </button></div>
+    <h3>${esc(p.name)}</h3>
+    ${p.owner?`<div class="cmeta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span class="cm-lbl">Owner</span> ${esc(p.owner)}</div>`:''}
+    <div class="proj-bar"><i style="width:${pct}%"></i></div>
+    <div class="proj-now"><span>${ci===-1&&n?'✓':'Next:'} <b>${esc(now)}</b></span><span>${pct}%</span></div>
+    <div class="proj-dots">${dots}</div>
+    <div class="cmeta" style="margin:10px 0 0"><span class="ago ${agoCls(a)}">Last update ${agoTxt(a)}</span>${w!==null&&n?`<span style="margin-left:auto">${w}d in stage</span>`:''}</div>
+  </div>`;
+}
+
 function renderProjects(){
   const g = $('#projGrid'); if(!g) return;
+  const favN = PROJECTS.filter(p=>p.favorite).length;
+  if(PROJ_FAV_ONLY && !favN) PROJ_FAV_ONLY = false;
+  $('#projFavOnly').classList.toggle('on',PROJ_FAV_ONLY);
+  $('#projFavOnly').style.display = favN ? '' : 'none';
   $('#projSub').textContent = PROJECTS.length
-    ? `${PROJECTS.length} project${PROJECTS.length!==1?'s':''} · ${PROJECTS.filter(p=>p.stages.length&&curIdx(p)===-1).length} fully complete`
+    ? `${PROJECTS.length} project${PROJECTS.length!==1?'s':''} · ${favN} starred · ${PROJECTS.filter(p=>p.stages.length&&curIdx(p)===-1).length} fully complete`
     : 'Track each project through its lifecycle.';
   if(!PROJECTS.length){
-    g.style.display='block';
     g.innerHTML = `<div class="empty"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>
       <h3>No projects yet</h3><div>Add a project to track it through its lifecycle.</div>
       <div style="margin-top:16px"><button class="btn primary" id="projEmptyAdd">Add Project</button></div></div>`;
     $('#projEmptyAdd').onclick = ()=>openProjectForm(); return;
   }
-  g.style.display='';
-  g.innerHTML = PROJECTS.map(p=>{
-    const n=p.stages.length, d=projDone(p), ci=curIdx(p);
-    const pct = n? Math.round(d/n*100) : 0;
-    const now = !n ? 'No stages' : ci===-1 ? 'All stages complete' : p.stages[ci].name;
-    const dots = p.stages.map((s,i)=>`<i class="${s.done?'d':i===ci?'c':''}" title="${esc(s.name)}"></i>`).join('');
-    return `<div class="card proj-card" data-pid="${esc(p.id)}" style="--cat:${ci===-1&&n?'#12915f':'#0fa373'};--catbg:#e4f7ef">
-      <div class="chead"><div class="badges"><span class="cchip">${d}/${n} stages</span></div></div>
-      <h3>${esc(p.name)}</h3>
-      ${p.owner?`<div class="cmeta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span class="cm-lbl">Owner</span> ${esc(p.owner)}</div>`:''}
-      <div class="proj-bar"><i style="width:${pct}%"></i></div>
-      <div class="proj-now"><span>${ci===-1&&n?'✓':'Next:'} <b>${esc(now)}</b></span><span>${pct}%</span></div>
-      <div class="proj-dots">${dots}</div>
-      ${(()=>{ const a=daysAgo(projLastUpdate(p)); const w=ci>-1?daysAgo(stageSince(p,ci)):null;
-        return `<div class="cmeta" style="margin:10px 0 0"><span class="ago ${agoCls(a)}">Last update ${agoTxt(a)}</span>${w!==null&&n?`<span style="margin-left:auto">${w}d in stage</span>`:''}</div>`; })()}
-    </div>`;
-  }).join('');
-  g.querySelectorAll('.proj-card').forEach(c=>c.onclick=()=>openProject(c.dataset.pid));
+  const favs = PROJECTS.filter(p=>p.favorite), rest = PROJ_FAV_ONLY ? [] : PROJECTS.filter(p=>!p.favorite);
+  let html = '';
+  if(favs.length) html += `<div class="fav-section"><div class="fav-header">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      <h2>Starred</h2><span class="cat-count">${favs.length}</span></div>
+      <div class="grid">${favs.map(projCardHTML).join('')}</div></div>`;
+  if(rest.length) html += `<div class="cat-section">${favs.length?`<div class="cat-header"><h2>Other projects</h2><span class="cat-count">${rest.length}</span></div>`:''}
+      <div class="grid">${rest.map(projCardHTML).join('')}</div></div>`;
+  g.innerHTML = html;
+  g.querySelectorAll('.proj-card').forEach(c=>c.onclick=e=>{ if(e.target.closest('[data-pfav]')) return; openProject(c.dataset.pid); });
+  g.querySelectorAll('[data-pfav]').forEach(b=>b.onclick=e=>{
+    e.stopPropagation(); const p=PROJECTS.find(x=>x.id===b.dataset.pfav); if(!p) return;
+    p.favorite=!p.favorite; saveProjects(); renderProjects();
+  });
 }
 
 function openProjectForm(){
@@ -1069,7 +1096,7 @@ function openProject(id){
   </li>`; }).join('');
   $('#modal').innerHTML = `
     <button class="x" id="mClose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-    <div class="mtags"><span class="cat-tag" style="--cat:#0fa373;--catbg:#e4f7ef">${d}/${n} · ${pct}%</span></div>
+    <div class="mtags"><span class="cat-tag" style="--cat:#0fa373;--catbg:#e4f7ef">${d}/${n} · ${pct}%</span>${p.favorite?'<span class="cat-tag" style="--cat:#b8860b;--catbg:#fdf3d6">★ Starred</span>':''}</div>
     <h2>${esc(p.name)}</h2>
     <div class="msub">${p.owner?`<span>Owner: ${esc(p.owner)}</span>`:''}</div>
     <div class="sec"><div class="sec-t">Lifecycle</div>
@@ -1115,6 +1142,7 @@ function openProject(id){
   };
 }
 $('#addProjBtn').onclick = ()=>openProjectForm();
+$('#projFavOnly').onclick = ()=>{ PROJ_FAV_ONLY=!PROJ_FAV_ONLY; renderProjects(); };
 
 /* ---------- start ---------- */
 (function init(){
