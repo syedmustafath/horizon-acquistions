@@ -890,6 +890,23 @@ function exportCSV(){
   toast(`Exported ${rows.length} merchant${rows.length!==1?'s':''}`);
 }
 
+function confirmExport(){
+  if(!MERCHANTS.length){ toast('Nothing to export',true); return; }
+  const n = filtered().length, f = n!==MERCHANTS.length;
+  $('#modal').innerHTML = `
+    <button class="x" id="mClose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <h2>Export CSV?</h2>
+    <div class="msub">This will download <b style="color:var(--text)">${n} merchant${n!==1?'s':''}</b> as a CSV file${f?` (current filters applied, ${MERCHANTS.length} total)`:''}.</div>
+    <div class="modal-actions">
+      <button class="btn" id="xCancel">Cancel</button>
+      <button class="btn primary" id="xConfirm">Export</button>
+    </div>`;
+  openOverlay();
+  $('#mClose').onclick = $('#xCancel').onclick = closeOverlay;
+  $('#xConfirm').onclick = ()=>{ closeOverlay(); exportCSV(); };
+  setTimeout(()=>{ const c=$('#xConfirm'); if(c) c.focus(); },50);
+}
+
 /* ---------- sidebar / nav ---------- */
 $('#sbToggle').onclick = ()=>{
   if(window.innerWidth<=760){ document.body.classList.remove('sb-open'); }
@@ -908,7 +925,7 @@ document.querySelectorAll('.sb-item[data-nav]').forEach(b=>b.onclick=()=>{
   const nav=b.dataset.nav;
   document.body.classList.remove('sb-open');
   if(nav==='add'){ openForm(); return; }
-  if(nav==='export'){ exportCSV(); return; }
+  if(nav==='export'){ confirmExport(); return; }
   if(nav==='soon'){ toast('Coming soon'); return; }
   if(nav==='pipeline'||nav==='app'){ showView(nav); }
 });
