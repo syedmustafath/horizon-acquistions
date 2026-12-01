@@ -665,7 +665,7 @@ function renderBoard(list){
   board.innerHTML = html;
   board.querySelectorAll('.card').forEach(c=>c.onclick=e=>{
     if(e.target.closest('[data-fav]')) return;
-    openDetail(c.dataset.id);
+    const m = MERCHANTS.find(x=>x.id===c.dataset.id); if(m) openForm(m);
   });
   board.querySelectorAll('[data-fav]').forEach(b=>b.onclick=async e=>{
     e.stopPropagation(); await toggleFav(b.dataset.fav);
@@ -782,8 +782,8 @@ function confirmDelete(m){
       <button class="btn" id="cCancel">Cancel</button>
       <button class="btn danger" id="cConfirm">Delete permanently</button>
     </div>`;
-  $('#mClose').onclick = ()=>openDetail(m.id);
-  $('#cCancel').onclick = ()=>openDetail(m.id);
+  $('#mClose').onclick = ()=>openForm(m);
+  $('#cCancel').onclick = ()=>openForm(m);
   $('#cConfirm').onclick = async ()=>{
     try{ await DB.remove(m.id); MERCHANTS=MERCHANTS.filter(x=>x.id!==m.id); render(); closeOverlay(); toast('Merchant deleted'); }
     catch(e){ toast('Delete failed: '+e.message,true); }
@@ -832,13 +832,15 @@ function openForm(m){
         <div class="fld full"><label>Notes</label><textarea name="notes" placeholder="Anything worth remembering…">${v('notes')}</textarea></div>
       </div>
       <div class="modal-actions">
+        ${isEdit?'<button type="button" class="btn danger grow" id="fDelete">Delete</button>':''}
         <button type="button" class="btn" id="fCancel">Cancel</button>
         <button type="submit" class="btn primary">${isEdit?'Save changes':'Add Lead'}</button>
       </div>
     </form>`;
   openOverlay();
-  $('#mClose').onclick = ()=> isEdit?openDetail(m.id):closeOverlay();
-  $('#fCancel').onclick = ()=> isEdit?openDetail(m.id):closeOverlay();
+  $('#mClose').onclick = closeOverlay;
+  $('#fCancel').onclick = closeOverlay;
+  if(isEdit) $('#fDelete').onclick = ()=>confirmDelete(m);
   $('#mForm').onsubmit = async ev=>{
     ev.preventDefault();
     const fd = new FormData(ev.target); const obj={};
