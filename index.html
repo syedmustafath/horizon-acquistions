@@ -415,6 +415,8 @@
     </select>
     <span class="flabel">Owner</span>
     <select id="fOwner"><option value="">All</option></select>
+    <span class="flabel">KAM</span>
+    <select id="fKam"></select>
     <span class="flabel">Sort</span>
     <select id="fSort">
       <option value="recent">Newest</option>
@@ -478,6 +480,12 @@ const STAGES = [
 const STAGE_KEYS = STAGES.map(s=>s.k);
 const stageMeta = k => STAGES.find(s=>s.k===k) || { k, c:'#888', bg:'#eee' };
 const PRIORITIES = ['urgent','high','normal','low'];
+// Key Account Managers — shared by merchant acquisitions and App in App cards.
+const KAMS = ['Syed Mustafa Tanveer Hasan','Md. Tanvir Rahman'];
+const kamOpts = cur => ['<option value="">— Unassigned —</option>'].concat(
+  KAMS.map(k=>`<option value="${esc(k)}" ${cur===k?'selected':''}>${esc(k)}</option>`)).join('');
+const KAM_ICO = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>';
+const kamLine = k => `<div class="cmeta">${KAM_ICO}<span class="cm-lbl">KAM</span> ${k?esc(k):'<span style="color:var(--hint)">not set</span>'}</div>`;
 const SHORT = { 'Lead':'Lead', 'Documents Checklist Sent':'Checklist Sent','Documents Received':'Docs Received',
   'Documents Reviewed':'Docs Reviewed','Sent for Activation':'Sent for Activation',
   'Registered':'Registered','Integration Started':'Integration','Live':'Live' };
@@ -501,7 +509,7 @@ function missingQualFields(obj){
 }
 
 let sb = null, USE_LOCAL = true, MERCHANTS = [];
-let FILTERS = { q:'', priority:'', owner:'', stage:'', sort:'recent', incomplete:false };
+let FILTERS = { q:'', priority:'', owner:'', kam:'', stage:'', sort:'recent', incomplete:false };
 
 /* ---------- data layer (Supabase or localStorage) ---------- */
 const LS = {
@@ -551,9 +559,10 @@ function filtered(){
   let list = MERCHANTS.slice();
   const q = FILTERS.q.trim().toLowerCase();
   if(q) list = list.filter(m => [m.brand_name,m.merchant_name,m.legal_name,m.contact_person,m.contact_email,
-    m.industry,m.lead_source,m.owner,m.website,m.address].some(v=>(v||'').toLowerCase().includes(q)));
+    m.industry,m.lead_source,m.owner,m.kam,m.website,m.address].some(v=>(v||'').toLowerCase().includes(q)));
   if(FILTERS.priority) list = list.filter(m=>normalizePriority(m.priority)===FILTERS.priority);
   if(FILTERS.owner) list = list.filter(m=>(m.owner||'')===FILTERS.owner);
+  if(FILTERS.kam) list = list.filter(m=>(m.kam||'')===FILTERS.kam);
   if(FILTERS.stage) list = list.filter(m=>(m.stage||STAGE_KEYS[0])===FILTERS.stage);
   if(FILTERS.incomplete) list = list.filter(m=>missingQualFields(m).length>0);
   const s = FILTERS.sort;
@@ -620,6 +629,7 @@ function cardHTML(m){
     <div class="csub">${sub.join('') || '<span class="cchip" style="opacity:.6">No industry set</span>'}</div>
     ${m.contact_person?`<div class="cmeta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>${esc(m.contact_person)}</div>`:''}
     <div class="cmeta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span class="cm-lbl">Go-live</span> ${esc(glTxt)}</div>
+    ${kamLine(m.kam)}
     ${m.owner?`<div class="cmeta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9M14 17H5M17 21a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM7 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg><span class="cm-lbl">Owner</span> ${esc(m.owner)}</div>`:''}
   </div>`;
 }
@@ -727,6 +737,7 @@ function openDetail(id){
         ${cell('Contact phone', m.contact_phone)}
         ${cell('Address', m.address)}
         ${cell('Owner / Rep', m.owner)}
+        ${cell('KAM', m.kam)}
       </div>
     </div>
 
@@ -815,6 +826,7 @@ function openForm(m){
         <div class="fld"><label>Rate (%)</label><input name="rate" type="number" step="0.01" min="0" value="${v('rate')}" placeholder="e.g. 1.5"></div>
         <div class="fld"><label>Stage</label><select name="stage">${stageOpts}</select></div>
         <div class="fld"><label>Priority</label><select name="priority">${priOpts}</select></div>
+        <div class="fld"><label>KAM</label><select name="kam">${kamOpts(m.kam||'')}</select></div>
         <div class="fld"><label>Date sourced${qreq}</label><input name="date_sourced" type="date" value="${v('date_sourced')}"></div>
         <div class="fld"><label>Registration date${qreq}</label><input name="registration_date" type="date" value="${v('registration_date')}"></div>
         <div class="fld full"><label>Notes</label><textarea name="notes" placeholder="Anything worth remembering…">${v('notes')}</textarea></div>
@@ -866,7 +878,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape' && $('#overlay').cl
 function exportCSV(){
   if(!MERCHANTS.length){ toast('Nothing to export',true); return; }
   const cols = ['brand_name','merchant_name','wallet_no','legal_name','category','rate','stage','priority','industry','website','contact_person',
-    'contact_email','contact_phone','address','owner','lead_source','date_sourced','registration_date','expected_go_live','favorite','notes','created_at'];
+    'contact_email','contact_phone','address','owner','kam','lead_source','date_sourced','registration_date','expected_go_live','favorite','notes','created_at'];
   const head = cols.join(',');
   const esc = v => { if(v==null) return ''; v=String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
   const rows = filtered().map(m=>cols.map(c=>esc(m[c])).join(','));
@@ -907,6 +919,8 @@ let searchTimer;
 $('#search').oninput = e=>{ clearTimeout(searchTimer); searchTimer=setTimeout(()=>{ FILTERS.q=e.target.value; render(); },140); };
 $('#fPriority').onchange = e=>{ FILTERS.priority=e.target.value; render(); };
 $('#fOwner').onchange = e=>{ FILTERS.owner=e.target.value; render(); };
+$('#fKam').innerHTML = '<option value="">All</option>'+KAMS.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('');
+$('#fKam').onchange = e=>{ FILTERS.kam=e.target.value; render(); };
 $('#fSort').onchange = e=>{ FILTERS.sort=e.target.value; render(); };
 $('#fIncomplete').onclick = ()=>{ FILTERS.incomplete=!FILTERS.incomplete; $('#fIncomplete').classList.toggle('on',FILTERS.incomplete); render(); };
 
@@ -1005,6 +1019,7 @@ function projCardHTML(p){
       </button></div>
     <h3>${esc(p.name)}</h3>
     <div class="cmeta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3"/><path d="M21 10h-5a2 2 0 0 0 0 4h5z"/></svg><span class="cm-lbl">Wallet</span> ${p.wallet_no?esc(p.wallet_no):'<span style="color:var(--hint)">not set</span>'}</div>
+    ${kamLine(p.kam)}
     ${p.owner?`<div class="cmeta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span class="cm-lbl">Owner</span> ${esc(p.owner)}</div>`:''}
     <div class="proj-bar"><i style="width:${pct}%"></i></div>
     <div class="proj-now"><span>${ci===-1&&n?'✓':'Next:'} <b>${esc(now)}</b></span><span>${pct}%</span></div>
@@ -1054,6 +1069,7 @@ function openProjectForm(){
         <div class="fld full"><label>Project name <span class="req">*</span></label><input name="name" required placeholder="e.g. Merchant checkout app"></div>
         <div class="fld"><label>Owner</label><input name="owner" placeholder="Who is driving this?"></div>
         <div class="fld"><label>Wallet no</label><input name="wallet_no" inputmode="numeric" placeholder="e.g. 1805988058"></div>
+        <div class="fld full"><label>KAM</label><select name="kam">${kamOpts('')}</select></div>
         <div class="fld full"><label>Notes</label><textarea name="notes" placeholder="Anything worth remembering…"></textarea></div>
       </div>
       <div class="modal-actions">
@@ -1068,7 +1084,7 @@ function openProjectForm(){
     const f = new FormData(ev.target);
     const name = (f.get('name')||'').trim(); if(!name){ toast('Project name is required',true); return; }
     const now = new Date().toISOString();
-    PROJECTS.unshift({ id:uid(), name, owner:(f.get('owner')||'').trim(), wallet_no:(f.get('wallet_no')||'').trim(), notes:(f.get('notes')||'').trim(),
+    PROJECTS.unshift({ id:uid(), name, owner:(f.get('owner')||'').trim(), wallet_no:(f.get('wallet_no')||'').trim(), kam:(f.get('kam')||''), notes:(f.get('notes')||'').trim(),
       stages: DEFAULT_PROJECT_STAGES.map(n=>({id:uid(), name:n, done:false, done_at:null})),
       created_at:now, updated_at:now });
     saveProjects(); renderProjects(); closeOverlay(); toast('Project added');
@@ -1104,6 +1120,8 @@ function openProject(id){
     <div class="mtags"><span class="cat-tag" style="--cat:#0fa373;--catbg:#e4f7ef">${d}/${n} · ${pct}%</span>${p.favorite?'<span class="cat-tag" style="--cat:#b8860b;--catbg:#fdf3d6">★ Starred</span>':''}</div>
     <h2>${esc(p.name)}</h2>
     <div class="msub">${p.owner?`<span>Owner: ${esc(p.owner)}</span>`:''}</div>
+    <div class="sec"><div class="sec-t">KAM</div>
+      <select id="pKam" style="width:100%;font:inherit;font-size:13.5px;padding:9px 12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);color:var(--text)">${kamOpts(p.kam||'')}</select></div>
     <div class="sec"><div class="sec-t">Wallet number</div>
       <input id="pWallet" class="stg-add-input" inputmode="numeric" maxlength="40" placeholder="Add wallet number to track performance" value="${esc(p.wallet_no||'')}"
         style="width:100%;font:inherit;font-size:13.5px;padding:9px 12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);color:var(--text)"></div>
@@ -1133,6 +1151,7 @@ function openProject(id){
       [p.stages[i],p.stages[j]]=[p.stages[j],p.stages[i]]; touch();
     });
   });
+  $('#pKam').onchange = e=>{ p.kam=e.target.value; p.updated_at=new Date().toISOString(); saveProjects(); renderProjects(); toast('KAM saved'); };
   $('#pWallet').onchange = e=>{ p.wallet_no=e.target.value.trim(); p.updated_at=new Date().toISOString(); saveProjects(); renderProjects(); toast('Wallet number saved'); };
   $('#stgAdd').onsubmit = ev=>{
     ev.preventDefault();
