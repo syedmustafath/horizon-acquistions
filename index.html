@@ -1003,8 +1003,8 @@ function openForm(m){
   const stageOpts = STAGES.map(s=>`<option value="${esc(s.k)}" ${((m.stage||STAGE_KEYS[0])===s.k)?'selected':''}>${esc(s.k)}</option>`).join('');
   const priOpts = PRIORITIES.map(p=>`<option value="${p}" ${(normalizePriority(m.priority)===p)?'selected':''}>${p[0].toUpperCase()+p.slice(1)}</option>`).join('');
   const v = k => esc(m[k]||'');
-  const req = isEdit ? '' : 'required';         // due-diligence fields only forced on new leads
-  const star = isEdit ? '' : ' <span class="req">*</span>';
+  const req = '';   // nothing is hard-required in the browser: partial data can always be saved
+  const star = '';
   const qreq = ' <span class="qreq" title="Required to qualify past Lead stage">●</span>';
   const CATEGORIES = ['Payment','Disbursement','Paybill'];
   const catOpts = ['<option value="">—</option>'].concat(
@@ -1016,7 +1016,7 @@ function openForm(m){
     <div class="msub">${isEdit?'Update the details below.':'Basic due-diligence details for a new lead.'}</div>
     <form id="mForm">
       <div class="form-grid">
-        <div class="fld full"><label>Brand name${star}</label><input name="brand_name" value="${v('brand_name')}" ${req} placeholder="Public-facing brand"></div>
+        <div class="fld full"><label>Brand name${isEdit?'':' <span class="req">*</span>'}</label><input name="brand_name" value="${v('brand_name')}" ${isEdit?'':'required'} placeholder="Public-facing brand"></div>
         <div class="fld"><label>Industry / Category${star}${qreq}</label><input name="industry" value="${v('industry')}" ${req} placeholder="e.g. E-commerce, Food"></div>
         <div class="fld"><label>Website${star}${qreq}</label><input name="website" value="${v('website')}" ${req} placeholder="example.com"></div>
         <div class="fld"><label>Key Contact Person${star}${qreq}</label><input name="contact_person" value="${v('contact_person')}" ${req} placeholder="Full name"></div>
@@ -1056,13 +1056,7 @@ function openForm(m){
     obj.brand_name = (obj.brand_name||'').toString().trim();
     if(!isEdit && !obj.brand_name){ toast('Brand name is required',true); return; }
     if(!obj.brand_name && !(obj.merchant_name||'').toString().trim()){ toast('Brand name or merchant name is required',true); return; }
-    const finalStage = obj.stage || STAGE_KEYS[0];
-    // Editing never blocks on qualification fields: partial data is saved and the card is flagged "incomplete".
-    // New leads still need the full set before they can start past the Lead stage.
-    if(!isEdit && finalStage !== 'Lead'){
-      const missing = missingQualFields(obj);
-      if(missing.length){ toast(`Complete these to qualify: ${missing.join(', ')}`,true); return; }
-    }
+    // Neither adding nor editing blocks on qualification fields: partial data is saved and the card is flagged "incomplete".
     if(!isEdit){ obj.stage = obj.stage || STAGE_KEYS[0]; }
     // Stage clock: moving to a new stage restarts it today, unless the date was set by hand.
     const prevSince = isEdit ? stageEntered(m) : '';
@@ -1075,7 +1069,7 @@ function openForm(m){
     try{
       if(isEdit){ const u=await DB.update(m.id,obj); const i=MERCHANTS.findIndex(x=>x.id===m.id); if(i>-1) MERCHANTS[i]={...MERCHANTS[i],...u};
         const miss=missingQualFields({...m,...obj}); toast(miss.length?`Saved — still incomplete: ${miss.join(', ')}`:'Changes saved'); }
-      else{ const c=await DB.create(obj); MERCHANTS.unshift(c); toast('Lead added'); }
+      else{ const c=await DB.create(obj); MERCHANTS.unshift(c); const miss=missingQualFields(c); toast(miss.length?`Lead added — still incomplete: ${miss.join(', ')}`:'Lead added'); }
       render(); closeOverlay();
     }catch(e){ btn.disabled=false; btn.textContent=isEdit?'Save changes':'Add Lead'; toast('Save failed: '+e.message,true); }
   };
