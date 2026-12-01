@@ -293,6 +293,20 @@
   .kcards .card{cursor:grab}
   .kcards .card.dragging{opacity:.4;cursor:grabbing}
   .kempty{font-size:12px;color:var(--hint);text-align:center;padding:26px 8px;border:1px dashed var(--border-strong);border-radius:10px}
+  .kcol{flex-basis:236px}
+  .kcards{gap:6px}
+  .kcard{padding:8px 10px 8px 12px!important;border-radius:10px!important}
+  .kcard:hover{transform:translateY(-1px)}
+  .kcard::after{top:8px!important;bottom:8px!important}
+  .kcard .krow{display:flex;align-items:center;gap:6px;min-width:0}
+  .kcard h3{font-size:12.5px;margin:0;flex:1;min-width:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset}
+  .kcard .kmeta{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:10.5px;color:var(--muted);min-width:0;white-space:nowrap}
+  .kcard .kmeta .kk{overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .kcard .kmeta .ago{margin-left:auto;flex-shrink:0}
+  .kcard .pri{font-size:9px;padding:1px 6px}
+  .kcard .star svg{width:14px;height:14px}
+  .kcard .warn-badge{width:16px;height:16px}
+  .kcard .warn-badge svg{width:11px;height:11px}
   /* ---- App in App: projects ---- */
   .view-hidden{display:none!important}
   .proj-card{cursor:pointer}
@@ -699,6 +713,24 @@ function renderBoard(list){
   });
 }
 
+// Compact card for the kanban board: priority + name on top, KAM and time-in-stage underneath. Full detail is in the tooltip / edit form.
+function kcardHTML(m){
+  const st = STAGE_KEYS.includes(m.stage)?m.stage:STAGE_KEYS[0], meta = stageMeta(st), pri = normalizePriority(m.priority);
+  const missing = missingQualFields(m);
+  const n = st==='Live' ? null : daysAgo(stageEntered(m));
+  const kam = m.kam ? m.kam.split(' ').slice(0,2).join(' ') : '';
+  const tip = [dispName(m), m.kam&&('KAM: '+m.kam), m.contact_person&&('Contact: '+m.contact_person), m.industry, m.expected_go_live&&('Go-live: '+fmtDate(m.expected_go_live)),
+    missing.length&&('Missing: '+missing.join(', '))].filter(Boolean).join('\n');
+  return `<div class="card kcard" draggable="true" data-id="${esc(m.id)}" title="${esc(tip)}" style="--cat:${meta.c};--catbg:${meta.bg}">
+    <div class="krow"><span class="pri pri-${pri}">${pri}</span>
+      ${missing.length?`<span class="warn-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 1 21h22L12 2zm0 6.5a1.15 1.15 0 0 1 1.15 1.25l-.35 5.1a.8.8 0 0 1-1.6 0l-.35-5.1A1.15 1.15 0 0 1 12 8.5zM12 18.6a1.35 1.35 0 1 1 0-2.7 1.35 1.35 0 0 1 0 2.7z"/></svg></span>`:''}
+      <span style="flex:1"></span>
+      <button class="star ${m.favorite?'on':''}" data-fav="${esc(m.id)}" title="Favorite"><svg viewBox="0 0 24 24" fill="${m.favorite?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></button></div>
+    <div class="krow"><h3>${esc(dispName(m))}</h3></div>
+    <div class="kmeta"><span class="kk">${kam?esc(kam):'<span style="color:var(--hint)">No KAM</span>'}</span>${n!==null?`<span class="ago ${agoCls(n)}">${n===0?'today':n+'d'}</span>`:''}</div>
+  </div>`;
+}
+
 function renderKanban(list){
   const board = $('#board');
   if(!MERCHANTS.length){ board.innerHTML = emptyState('No leads yet','Add your first lead to start tracking the pipeline.',true); wireEmpty(); return; }
@@ -706,7 +738,7 @@ function renderKanban(list){
     const items = list.filter(m=>(STAGE_KEYS.includes(m.stage)?m.stage:STAGE_KEYS[0])===s.k);
     return `<div class="kcol" data-stage="${esc(s.k)}">
       <div class="kcol-h"><span class="cat-dot" style="--cd:${s.c}"></span><h2>${esc(s.k)}</h2><span class="cat-count">${items.length}</span></div>
-      <div class="kcards">${items.map(m=>cardHTML(m).replace('<div class="card"','<div class="card" draggable="true"')).join('') || '<div class="kempty">Drop here</div>'}</div>
+      <div class="kcards">${items.map(kcardHTML).join('') || '<div class="kempty">Drop here</div>'}</div>
     </div>`;
   }).join('') + `</div>`;
   let dragId = null;
